@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>QR-коды товаров</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+<style>
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 13px; color: var(--muted); }
+.field input { background: var(--surface); border: 1px solid var(--line); color: var(--ink); border-radius: 12px; padding: 12px 14px; font: 16px var(--sans); width: 100%; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { border: 0; border-radius: 12px; font: 600 14px var(--sans); padding: 10px 14px; cursor: pointer; background: var(--gold); color: var(--gold-ink); }
+.btn.ghost { background: none; color: var(--ink); border: 1px solid var(--line); }
+.grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.qr { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px; display: flex; gap: 14px; align-items: center; break-inside: avoid; }
+.qr canvas { width: 130px; height: 130px; border-radius: 8px; flex: none; image-rendering: pixelated; }
+.qr .meta { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.qr b { font-family: var(--serif); font-size: 17px; line-height: 1.2; }
+.qr code { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.warn { color: #B42318; font-size: 14px; }
+@media print {
+  body { background: #fff; color: #000; }
+  .noprint { display: none !important; }
+  .page { max-width: none; padding: 0; }
+  .grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .qr { background: #fff; border: 1px solid #999; flex-direction: column; text-align: center; padding: 10px; }
+  .qr canvas { width: 100%; height: auto; }
+  .qr b, .qr code { color: #000; }
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="bar noprint"><a class="back" href="index.html">← На сайт</a><img class="logo-sm" src="logo.jpg" alt=""></div>
+  <section class="card noprint">
+    <p class="label">QR-коды товаров</p>
+    <div class="field">
+      <label for="base">Адрес сайта (с https://)</label>
+      <input id="base" type="url" inputmode="url" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="btns"><button class="btn" id="printBtn" type="button">Печать всех</button></div>
+    <p class="warn" id="warn"></p>
+  </section>
+  <div class="grid" id="grid"></div>
+</main>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="store.js"></script>
+<script src="qr.js"></script>
+<script>
+(function () {
+  "use strict";
+  var baseInput = document.getElementById("base"), grid = document.getElementById("grid"), warn = document.getElementById("warn");
+  var LIST = [];
+  var def = location.protocol.indexOf("http") === 0 ? location.origin + location.pathname.replace(/[^\/]*$/, "") : "https://";
+  baseInput.value = def;
+
+  function base() { var b = baseInput.value.trim(); if (b && !/\/$/.test(b)) b += "/"; return b; }
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) { if (k === "class") e.className = attrs[k]; else if (k === "text") e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function save(blob, name) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+  function fileName(s) { return s.replace(/[^\w\-а-яё]+/gi, "_").slice(0, 60) || "qr"; }
+
+  function card(title, url, name) {
+    var canvas = h("canvas", { role: "img", "aria-label": "QR-код: " + title });
+    QR.toCanvas(canvas, url, 20);
+    var png = h("button", { class: "btn", type: "button", text: "Скачать PNG" });
+    png.addEventListener("click", function () { canvas.toBlob(function (b) { save(b, fileName(name) + ".png"); }); });
+    var svg = h("button", { class: "btn ghost", type: "button", text: "SVG" });
+    svg.addEventListener("click", function () { save(new Blob([QR.toSVG(url)], { type: "image/svg+xml" }), fileName(name) + ".svg"); });
+    return h("div", { class: "qr" }, [canvas, h("div", { class: "meta" }, [h("b", { text: title }), h("code", { text: url }), h("div", { class: "btns noprint" }, [png, svg])])]);
+  }
+
+  function draw() {
+    grid.textContent = ""; warn.textContent = "";
+    var b = base();
+    if (!/^https?:\/\/[^\/\s]+/.test(b)) { warn.textContent = "Введите адрес сайта, например https://bambuk.kg/"; return; }
+    try {
+      grid.appendChild(card("Весь каталог", b, "katalog"));
+      LIST.forEach(function (p) { grid.appendChild(card(p.name, b + "?p=" + encodeURIComponent(p.id), p.id)); });
+    } catch (e) { warn.textContent = "Не получилось создать QR: " + e.message + ". Используйте короткий код товара латиницей."; }
+  }
+  baseInput.addEventListener("input", draw);
+  document.getElementById("printBtn").addEventListener("click", function () { try { window.print(); } catch (e) {} });
+  window.Store.load(function (list) { LIST = list; draw(); });
+})();
+</script>
+</body>
+</html>

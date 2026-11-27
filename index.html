@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFFFFF">
+<title>Бамбук</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page" id="app"><p class="note">Загрузка…</p></main>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="store.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CFG = window.SITE_CONFIG || {};
+  var app = document.getElementById("app");
+  var LIST = [], SOURCE = "", QUERY = "", CAT = "";
+
+  /* ---- значки ингредиентов (рисуются контуром, цвет задаётся в style.css) ---- */
+  var ICONS = {
+    milk: '<path d="M9 3h6M10 3v3L7.5 9.5V20a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V9.5L14 6V3"/><path d="M7.5 12.5h9"/>',
+    cheese: '<path d="M3 11l9-6 9 6v7H3z"/><circle cx="8" cy="14.5" r="1"/><circle cx="14" cy="15" r="1.3"/><circle cx="17.5" cy="13" r=".8"/>',
+    meat: '<path d="M4 13c0-4 4-8 9-8s7 3 7 6-3 8-8 8c-4 0-8-2-8-6z"/><circle cx="14" cy="11" r="2.2"/>',
+    chicken: '<path d="M15 4a5 5 0 0 1 4 7 5 5 0 0 1-7 .5L9 15l-1-1 3-3a5 5 0 0 1 4-7z"/><path d="M8 15l-2.5 2.5M6 14.5a1.5 1.5 0 1 0-2 2M9.5 18a1.5 1.5 0 1 0 2-2"/>',
+    onion: '<path d="M12 3c0 2 0 3-1 4M12 7c4 2 7 5 7 9a7 7 0 0 1-14 0c0-4 3-7 7-9z"/><path d="M12 7c-2 2-3.5 5-3.5 9M12 7c2 2 3.5 5 3.5 9"/>',
+    potato: '<path d="M5 12c0-4 4-7 8-7 4 0 6 3 6 6s-3 8-8 8-6-3-6-7z"/><circle cx="10" cy="11" r=".7"/><circle cx="14" cy="14" r=".7"/><circle cx="14.5" cy="9" r=".7"/>',
+    veg: '<circle cx="12" cy="13.5" r="6.5"/><path d="M9 7.5c1-1 2-1.5 3-1.5s2 .5 3 1.5M12 6V3.5"/>',
+    cabbage: '<circle cx="12" cy="12.5" r="7.5"/><path d="M12 5v15M6 8c2 2 3 5 3 9M18 8c-2 2-3 5-3 9"/>',
+    egg: '<path d="M12 3c-3.5 0-6.5 5.5-6.5 10a6.5 6.5 0 0 0 13 0C18.5 8.5 15.5 3 12 3z"/>',
+    dough: '<path d="M12 21V8M12 8c-2.5 0-4-1.5-4-4 2.5 0 4 1.5 4 4zM12 8c2.5 0 4-1.5 4-4-2.5 0-4 1.5-4 4zM12 13c-2.5 0-4-1.5-4-4 2.5 0 4 1.5 4 4zM12 13c2.5 0 4-1.5 4-4-2.5 0-4 1.5-4 4zM12 18c-2.5 0-4-1.5-4-4 2.5 0 4 1.5 4 4zM12 18c2.5 0 4-1.5 4-4-2.5 0-4 1.5-4 4z"/>',
+    other: '<circle cx="12" cy="12" r="5"/>'
+  };
+  var ICON_RULES = [["egg", /яйц/], ["chicken", /кур|птиц/], ["cheese", /сыр|брынз|сулугуни/], ["milk", /молок|творог|сливк|сметан/],
+    ["potato", /картоф|картош/], ["cabbage", /капуст/], ["onion", /лук/], ["veg", /овощ|помидор|томат|перец|морков/],
+    ["meat", /мяс|говяд|баранин|свинин|фарш|индейк/], ["dough", /тест|мук|пшениц/]];
+  function iconFor(word) {
+    var w = word.toLowerCase();
+    for (var i = 0; i < ICON_RULES.length; i++) if (ICON_RULES[i][1].test(w)) return ICONS[ICON_RULES[i][0]];
+    return ICONS.other;
+  }
+
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) { if (k === "class") e.className = attrs[k]; else if (k === "text") e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function safeSrc(u) { return window.Store.photoUrl(u); }
+  /* делит «Глютен (пшеница, рожь), яйца» на части по запятым вне скобок */
+  function parts(s) {
+    var out = [], depth = 0, cur = "";
+    (s || "").split("").forEach(function (c) {
+      if (c === "(") depth++; if (c === ")") depth = Math.max(0, depth - 1);
+      if (c === "," && depth === 0) { out.push(cur); cur = ""; } else cur += c;
+    });
+    out.push(cur);
+    return out.map(function (x) { x = x.trim().replace(/[.;]+$/, ""); return x ? x.charAt(0).toUpperCase() + x.slice(1) : ""; }).filter(Boolean);
+  }
+  function getId() {
+    var hash = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+    if (hash) return hash === "all" ? "" : hash;
+    var m = /[?&]p=([^&]+)/.exec(location.search || "");
+    return m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : "";
+  }
+  function find(id) { id = id.toLowerCase(); for (var i = 0; i < LIST.length; i++) if (LIST[i].id.toLowerCase() === id) return LIST[i]; return null; }
+
+  var SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+  var MOON = '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>';
+  function themeButton() {
+    var b = h("button", { type: "button", class: "theme" });
+    var paint = function () {
+      var dark = window.Theme.current() === "dark";
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (dark ? SUN : MOON) + "</svg>";
+      b.setAttribute("aria-label", dark ? "Включить светлую тему" : "Включить тёмную тему");
+      b.setAttribute("aria-pressed", String(dark));
+    };
+    b.addEventListener("click", function () { window.Theme.toggle(); paint(); });
+    paint();
+    return b;
+  }
+  function bar(withBack) {
+    return h("div", { class: "bar" }, [
+      withBack ? h("a", { class: "back", href: "#all", text: "← Все товары" }) : h("span"),
+      h("div", { class: "tools" }, [themeButton(), h("img", { class: "logo-sm", src: "logo.jpg", alt: CFG.STORE_NAME || "" })])
+    ]);
+  }
+  function foot() { return h("p", { class: "foot", text: (CFG.STORE_NAME || "") + (CFG.TAGLINE ? " · " + CFG.TAGLINE : "") }); }
+
+  function catalog() {
+    app.textContent = "";
+    var nodes = [bar(false)];
+    nodes.push(h("header", { class: "hero" }, [
+      h("img", { class: "logo", src: "logo.jpg", alt: CFG.STORE_NAME || "" }),
+      h("h1", { text: "Наши товары" }),
+      h("p", { class: "tagline", text: CFG.TAGLINE || "" })
+    ]));
+    if (SOURCE === "error") {
+      nodes.push(h("p", { class: "note" }, ["Не удалось загрузить товары. Проверьте интернет и ", h("a", { href: "#all", text: "обновите страницу" }), "."]));
+    } else {
+      var search = h("input", { class: "search", type: "search", placeholder: "Найти товар", "aria-label": "Найти товар", value: QUERY });
+      var list = h("div", { class: "list" });
+      var draw = function () {
+        list.textContent = "";
+        var q = QUERY.trim().toLowerCase(), n = 0;
+        LIST.forEach(function (p) {
+          if (CAT && p.cat !== CAT) return;
+          if (q && (p.name + " " + (p.sub || "") + " " + (p.cat || "")).toLowerCase().indexOf(q) === -1) return;
+          n++;
+          var src = safeSrc(p.photo);
+          var th = h("img", { src: src || "logo.jpg", alt: "", loading: "lazy", referrerpolicy: "no-referrer" });
+          th.onerror = function () { th.onerror = null; th.src = "logo.jpg"; };
+          list.appendChild(h("a", { class: "item", href: "#" + encodeURIComponent(p.id) }, [
+            th,
+            h("div", null, [h("b", { text: p.name }), h("span", { text: [p.sub, p.weight].filter(Boolean).join(" · ") })]),
+            h("i", { text: "›", "aria-hidden": "true" })
+          ]));
+        });
+        if (!n) list.appendChild(h("p", { class: "note", text: "Ничего не найдено" }));
+      };
+      search.addEventListener("input", function () { QUERY = search.value; draw(); });
+      if (LIST.length > 6) nodes.push(search);
+      var cats = [];
+      LIST.forEach(function (p) { if (p.cat && cats.indexOf(p.cat) === -1) cats.push(p.cat); });
+      if (cats.length > 1) {
+        var catBar = h("div", { class: "cats" });
+        [""].concat(cats).forEach(function (c) {
+          var b = h("button", { type: "button", class: "cat", "aria-pressed": String(CAT === c), text: c || "Все" });
+          b.addEventListener("click", function () {
+            CAT = c;
+            Array.prototype.forEach.call(catBar.children, function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+            draw();
+          });
+          catBar.appendChild(b);
+        });
+        nodes.push(catBar);
+      }
+      nodes.push(list); draw();
+    }
+    nodes.push(foot());
+    nodes.forEach(function (n) { if (n) app.appendChild(n); });
+    document.title = CFG.STORE_NAME || "Каталог";
+  }
+
+  /* строки «Как приготовить»: строка с подписью («В духовке: …») начинает новый абзац, остальные продолжают предыдущий */
+  function cookParagraphs(text) {
+    var paras = [];
+    (text || "").split(/\r?\n|\|/).map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (line) {
+      if (!paras.length || /^[А-ЯЁA-Z][^.:]{0,40}:/.test(line)) paras.push(line); else paras[paras.length - 1] += " " + line;
+    });
+    return paras;
+  }
+  function section(label, paras) {
+    return h("section", null, [h("div", { class: "lbl", text: label })].concat(paras.map(function (t) { return h("p", { text: t }); })));
+  }
+
+  function product(p) {
+    app.textContent = "";
+    var nodes = [bar(true), h("h1", { text: p.name })];
+    if (p.weight) nodes.push(h("p", { class: "pack", text: p.weight }));
+    var photo = safeSrc(p.photo);
+    if (photo) {
+      var img = h("img", { class: "photo", src: photo, alt: p.name, referrerpolicy: "no-referrer" });
+      img.onerror = function () { img.remove(); };
+      nodes.push(img);
+    }
+    if (p.desc) nodes.push(h("p", { class: "lead", text: p.desc }));
+
+    var blocks = [], cook = cookParagraphs(p.cook);
+    if (cook.length) blocks.push(section("Способ приготовления:", cook));
+    if (p.comp) blocks.push(section("Состав:", [p.comp]));
+    var store = [];
+    if (p.shelf) store.push("До " + p.shelf + ".");
+    if (p.stor) store.push(p.stor); else if (p.temp) store.push("Хранить при температуре " + p.temp + ".");
+    if (store.length) blocks.push(section("Срок годности и условия хранения:", [store.join(" ")]));
+    if (blocks.length) nodes.push(h("div", { class: "text" }, blocks));
+
+    var nut = [["protein", "Белки, г"], ["fat", "Жиры, г"], ["carbs", "Углеводы, г"], ["kcal", "ккал"]];
+    if (nut.some(function (n) { return p[n[0]]; })) {
+      nodes.push(h("h2", { text: "Пищевая ценность на 100 г" }));
+      nodes.push(h("div", { class: "nutr" }, nut.map(function (n) { return h("div", { class: n[0] === "kcal" ? "kcal" : "" }, [h("b", { text: p[n[0]] || "—" }), h("span", { text: n[1] })]); })));
+    }
+
+    var chips = parts(p.chips);
+    if (chips.length) {
+      nodes.push(h("h2", { text: "Состав" }));
+      nodes.push(h("div", { class: "chips" }, chips.map(function (c) {
+        var chip = h("span", { class: "chip" });
+        var ic = h("span"); ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + iconFor(c) + "</svg>";
+        chip.appendChild(ic.firstChild); chip.appendChild(document.createTextNode(c));
+        return chip;
+      })));
+    }
+    var al = parts(p.allerg);
+    if (al.length) {
+      nodes.push(h("h2", { text: "Аллергены" }));
+      nodes.push(h("div", { class: "chips" }, al.map(function (a) { return h("span", { class: "chip alert", text: a }); })));
+    }
+    nodes.push(foot());
+    nodes.forEach(function (n) { if (n) app.appendChild(n); });
+    document.title = p.name + " · " + (CFG.STORE_NAME || "");
+    window.scrollTo(0, 0);
+  }
+
+  function notFound() {
+    app.textContent = "";
+    app.appendChild(bar(true));
+    app.appendChild(h("p", { class: "note" }, ["Такого товара нет. ", h("a", { href: "#all", text: "Открыть каталог" })]));
+    app.appendChild(foot());
+  }
+
+  function render() {
+    var id = getId();
+    if (SOURCE === "error" && !LIST.length) return catalog();
+    if (!id) return catalog();
+    var p = find(id);
+    if (p) product(p); else notFound();
+  }
+
+  window.addEventListener("hashchange", render);
+  window.Store.load(function (list, source) { LIST = list; SOURCE = source; render(); });
+})();
+</script>
+</body>
+</html>

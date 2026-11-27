@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Проверка таблицы</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+<style>
+.sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sum div { border: 1px solid var(--line); border-radius: 16px; padding: 12px 6px; text-align: center; }
+.sum b { display: block; font-size: 26px; font-family: var(--serif); }
+.sum span { font-size: 12px; color: var(--muted); }
+.sum .bad b { color: #D92D20; } .sum .ok b { color: #1D7A4B; } .sum .warn b { color: #B7791F; }
+.issue { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.issue:first-child { border-top: 0; }
+.tag { font-size: 12px; font-weight: 700; border-radius: 8px; padding: 2px 8px; align-self: start; text-align: center; }
+.tag.error { background: #FBE3DF; color: #B42318; }
+.tag.warn { background: #FDF0D5; color: #8A5A00; }
+.btn { border: 0; border-radius: 12px; font: 600 14px var(--sans); padding: 10px 14px; cursor: pointer; background: var(--gold); color: var(--gold-ink); }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="bar"><a class="back" href="index.html">← На сайт</a><img class="logo-sm" src="logo.jpg" alt=""></div>
+  <section class="card">
+    <p class="label">Проверка таблицы</p>
+    <p id="status" class="sub" style="margin:0">Проверяю…</p>
+    <div class="sum" id="sum"></div>
+    <div><button class="btn" id="again" type="button">Проверить ещё раз</button></div>
+  </section>
+  <section class="card" id="issuesCard" hidden>
+    <p class="label">Что исправить</p>
+    <div id="issues"></div>
+  </section>
+  <p class="foot"><a href="qr.html">QR-коды товаров</a></p>
+</main>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="store.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CFG = window.SITE_CONFIG || {};
+  function $(id) { return document.getElementById(id); }
+  function tile(cls, n, label) { var d = document.createElement("div"); d.className = cls; var b = document.createElement("b"); b.textContent = n; var s = document.createElement("span"); s.textContent = label; d.appendChild(b); d.appendChild(s); return d; }
+
+  function show(res) {
+    var errs = res.issues.filter(function (i) { return i.level === "error"; }), warns = res.issues.filter(function (i) { return i.level === "warn"; });
+    $("sum").textContent = "";
+    $("sum").appendChild(tile("ok", res.products.length, "на сайте"));
+    $("sum").appendChild(tile(errs.length ? "bad" : "ok", errs.length, "ошибок"));
+    $("sum").appendChild(tile(warns.length ? "warn" : "ok", warns.length, "замечаний"));
+    $("status").textContent = errs.length ? "Есть ошибки: часть товаров не попадёт на сайт."
+      : warns.length ? "Всё работает, но есть замечания." : "Всё в порядке.";
+    if (res.hidden) $("status").textContent += " Скрыто товаров: " + res.hidden + ".";
+    var box = $("issues"); box.textContent = "";
+    res.issues.forEach(function (i) {
+      var row = document.createElement("div"); row.className = "issue";
+      var t = document.createElement("span"); t.className = "tag " + i.level; t.textContent = (i.row ? "Строка " + i.row : "Таблица");
+      var m = document.createElement("span"); m.textContent = i.text;
+      row.appendChild(t); row.appendChild(m); box.appendChild(row);
+    });
+    $("issuesCard").hidden = !res.issues.length;
+  }
+  function run() {
+    $("status").textContent = "Проверяю…";
+    if (!CFG.SHEET_CSV_URL) { $("sum").textContent = ""; $("issuesCard").hidden = true; $("status").textContent = "Ссылка на таблицу ещё не вставлена в config.js, поэтому проверять нечего."; return; }
+    Store.fetchText(CFG.SHEET_CSV_URL, 10000).then(function (txt) { show(Store.analyze(Store.parseCSV(txt))); })
+      .catch(function () { $("sum").textContent = ""; $("issuesCard").hidden = true; $("status").textContent = "Не удалось загрузить таблицу. Проверьте, что она опубликована как CSV и ссылка в config.js верная."; });
+  }
+  $("again").addEventListener("click", run);
+  run();
+})();
+</script>
+</body>
+</html>
