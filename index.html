@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <title>Бамбук</title>
 <script src="theme.js"></script>
+<script src="lang.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -35,14 +36,15 @@
     dough: '<path d="M12 21V8M12 8c-2.5 0-4-1.5-4-4 2.5 0 4 1.5 4 4zM12 8c2.5 0 4-1.5 4-4-2.5 0-4 1.5-4 4zM12 13c-2.5 0-4-1.5-4-4 2.5 0 4 1.5 4 4zM12 13c2.5 0 4-1.5 4-4-2.5 0-4 1.5-4 4zM12 18c-2.5 0-4-1.5-4-4 2.5 0 4 1.5 4 4zM12 18c2.5 0 4-1.5 4-4-2.5 0-4 1.5-4 4z"/>',
     other: '<circle cx="12" cy="12" r="5"/>'
   };
-  var ICON_RULES = [["egg", /яйц/], ["chicken", /кур|птиц/], ["cheese", /сыр|брынз|сулугуни/], ["milk", /молок|творог|сливк|сметан/],
-    ["potato", /картоф|картош/], ["cabbage", /капуст/], ["onion", /лук/], ["veg", /овощ|помидор|томат|перец|морков/],
-    ["meat", /мяс|говяд|баранин|свинин|фарш|индейк/], ["dough", /тест|мук|пшениц/]];
-  function iconFor(word) {
-    var w = word.toLowerCase();
-    for (var i = 0; i < ICON_RULES.length; i++) if (ICON_RULES[i][1].test(w)) return ICONS[ICON_RULES[i][0]];
-    return ICONS.other;
+  var ICON_RULES = [["egg", /яйц|жумуртк/], ["chicken", /кур|птиц|тоок/], ["cheese", /сыр|брынз|сулугуни|быштак/], ["milk", /молок|творог|сливк|сметан|сүт|сүзмө|каймак/],
+    ["potato", /картоф|картош|картөшк/], ["cabbage", /капуст/], ["onion", /лук|пияз/], ["veg", /овощ|помидор|томат|перец|морков|жашылча|калемпир|сабиз/],
+    ["meat", /мяс|говяд|баранин|свинин|фарш|индейк|(^|\s)эт(и)?($|\s)|уй эти|кой эти/], ["dough", /тест|мук|пшениц|камыр|(^|\s)ун($|\s)/]];
+  function iconKey(word) {
+    var w = (word || "").toLowerCase();
+    for (var i = 0; i < ICON_RULES.length; i++) if (ICON_RULES[i][1].test(w)) return ICON_RULES[i][0];
+    return null;
   }
+  function iconFor(word, alt) { return ICONS[iconKey(word) || iconKey(alt) || "other"]; }
 
   function h(tag, attrs, kids) {
     var e = document.createElement(tag);
@@ -50,6 +52,8 @@
     (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
     return e;
   }
+  var T = window.Lang.t, PK = window.Lang.pick;
+  if (app.firstChild) app.firstChild.textContent = T("loading");
   function safeSrc(u) { return window.Store.photoUrl(u); }
   /* делит «Глютен (пшеница, рожь), яйца» на части по запятым вне скобок */
   function parts(s) {
@@ -76,60 +80,74 @@
     var paint = function () {
       var dark = window.Theme.current() === "dark";
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (dark ? SUN : MOON) + "</svg>";
-      b.setAttribute("aria-label", dark ? "Включить светлую тему" : "Включить тёмную тему");
+      b.setAttribute("aria-label", dark ? T("themeLight") : T("themeDark"));
       b.setAttribute("aria-pressed", String(dark));
     };
     b.addEventListener("click", function () { window.Theme.toggle(); paint(); });
     paint();
     return b;
   }
+  function langButton() {
+    var g = h("div", { class: "lang", role: "group", "aria-label": T("lang") });
+    [["ru", "РУ"], ["ky", "KGZ"]].forEach(function (l) {
+      var b = h("button", { type: "button", "aria-pressed": String(window.Lang.current() === l[0]), text: l[1] });
+      b.addEventListener("click", function () {
+        if (window.Lang.current() === l[0]) return;
+        var y = window.pageYOffset;
+        window.Lang.set(l[0]); render(); window.scrollTo(0, y);
+      });
+      g.appendChild(b);
+    });
+    return g;
+  }
   function bar(withBack) {
     return h("div", { class: "bar" }, [
-      withBack ? h("a", { class: "back", href: "#all", text: "← Все товары" }) : h("span"),
-      h("div", { class: "tools" }, [themeButton(), h("img", { class: "logo-sm", src: "logo.jpg", alt: CFG.STORE_NAME || "" })])
+      withBack ? h("a", { class: "back", href: "#all", text: T("back") }) : h("span"),
+      h("div", { class: "tools" }, [langButton(), themeButton(), h("img", { class: "logo-sm", src: "logo.jpg", alt: CFG.STORE_NAME || "" })])
     ]);
   }
-  function foot() { return h("p", { class: "foot", text: (CFG.STORE_NAME || "") + (CFG.TAGLINE ? " · " + CFG.TAGLINE : "") }); }
+  function tagline() { return (window.Lang.current() === "ky" && CFG.TAGLINE_KY) ? CFG.TAGLINE_KY : (CFG.TAGLINE || ""); }
+  function foot() { return h("p", { class: "foot", text: (CFG.STORE_NAME || "") + (tagline() ? " · " + tagline() : "") }); }
 
   function catalog() {
     app.textContent = "";
     var nodes = [bar(false)];
     nodes.push(h("header", { class: "hero" }, [
       h("img", { class: "logo", src: "logo.jpg", alt: CFG.STORE_NAME || "" }),
-      h("h1", { text: "Наши товары" }),
-      h("p", { class: "tagline", text: CFG.TAGLINE || "" })
+      h("h1", { text: T("title") }),
+      h("p", { class: "tagline", text: tagline() })
     ]));
     if (SOURCE === "error") {
-      nodes.push(h("p", { class: "note" }, ["Не удалось загрузить товары. Проверьте интернет и ", h("a", { href: "#all", text: "обновите страницу" }), "."]));
+      nodes.push(h("p", { class: "note" }, [T("loadErr"), h("a", { href: "#all", text: T("reload") }), "."]));
     } else {
-      var search = h("input", { class: "search", type: "search", placeholder: "Найти товар", "aria-label": "Найти товар", value: QUERY });
+      var search = h("input", { class: "search", type: "search", placeholder: T("search"), "aria-label": T("search"), value: QUERY });
       var list = h("div", { class: "list" });
       var draw = function () {
         list.textContent = "";
         var q = QUERY.trim().toLowerCase(), n = 0;
         LIST.forEach(function (p) {
           if (CAT && p.cat !== CAT) return;
-          if (q && (p.name + " " + (p.sub || "") + " " + (p.cat || "")).toLowerCase().indexOf(q) === -1) return;
+          if (q && [p.name, p.name_ky, p.sub, p.sub_ky, p.cat, p.cat_ky].join(" ").toLowerCase().indexOf(q) === -1) return;
           n++;
           var src = safeSrc(p.photo);
           var th = h("img", { src: src || "logo.jpg", alt: "", loading: "lazy", referrerpolicy: "no-referrer" });
           th.onerror = function () { th.onerror = null; th.src = "logo.jpg"; };
           list.appendChild(h("a", { class: "item", href: "#" + encodeURIComponent(p.id) }, [
             th,
-            h("div", null, [h("b", { text: p.name }), h("span", { text: [p.sub, p.weight].filter(Boolean).join(" · ") })]),
+            h("div", null, [h("b", { text: PK(p, "name") }), h("span", { text: [PK(p, "sub"), PK(p, "weight")].filter(Boolean).join(" · ") })]),
             h("i", { text: "›", "aria-hidden": "true" })
           ]));
         });
-        if (!n) list.appendChild(h("p", { class: "note", text: "Ничего не найдено" }));
+        if (!n) list.appendChild(h("p", { class: "note", text: T("none") }));
       };
       search.addEventListener("input", function () { QUERY = search.value; draw(); });
       if (LIST.length > 6) nodes.push(search);
-      var cats = [];
-      LIST.forEach(function (p) { if (p.cat && cats.indexOf(p.cat) === -1) cats.push(p.cat); });
+      var cats = [], catName = {};
+      LIST.forEach(function (p) { if (p.cat && cats.indexOf(p.cat) === -1) { cats.push(p.cat); catName[p.cat] = PK(p, "cat"); } });
       if (cats.length > 1) {
         var catBar = h("div", { class: "cats" });
         [""].concat(cats).forEach(function (c) {
-          var b = h("button", { type: "button", class: "cat", "aria-pressed": String(CAT === c), text: c || "Все" });
+          var b = h("button", { type: "button", class: "cat", "aria-pressed": String(CAT === c), text: c ? catName[c] : T("all") });
           b.addEventListener("click", function () {
             CAT = c;
             Array.prototype.forEach.call(catBar.children, function (x) { x.setAttribute("aria-pressed", String(x === b)); });
@@ -143,14 +161,14 @@
     }
     nodes.push(foot());
     nodes.forEach(function (n) { if (n) app.appendChild(n); });
-    document.title = CFG.STORE_NAME || "Каталог";
+    document.title = CFG.STORE_NAME || T("catalog");
   }
 
   /* строки «Как приготовить»: строка с подписью («В духовке: …») начинает новый абзац, остальные продолжают предыдущий */
   function cookParagraphs(text) {
     var paras = [];
     (text || "").split(/\r?\n|\|/).map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (line) {
-      if (!paras.length || /^[А-ЯЁA-Z][^.:]{0,40}:/.test(line)) paras.push(line); else paras[paras.length - 1] += " " + line;
+      if (!paras.length || /^[А-ЯЁҮӨҢA-Z][^.:]{0,40}:/.test(line)) paras.push(line); else paras[paras.length - 1] += " " + line;
     });
     return paras;
   }
@@ -160,56 +178,57 @@
 
   function product(p) {
     app.textContent = "";
-    var nodes = [bar(true), h("h1", { text: p.name })];
-    if (p.weight) nodes.push(h("p", { class: "pack", text: p.weight }));
+    var name = PK(p, "name"), nodes = [bar(true), h("h1", { text: name })];
+    if (PK(p, "weight")) nodes.push(h("p", { class: "pack", text: PK(p, "weight") }));
     var photo = safeSrc(p.photo);
     if (photo) {
-      var img = h("img", { class: "photo", src: photo, alt: p.name, referrerpolicy: "no-referrer" });
+      var img = h("img", { class: "photo", src: photo, alt: name, referrerpolicy: "no-referrer" });
       img.onerror = function () { img.remove(); };
       nodes.push(img);
     }
-    if (p.desc) nodes.push(h("p", { class: "lead", text: p.desc }));
+    if (PK(p, "desc")) nodes.push(h("p", { class: "lead", text: PK(p, "desc") }));
 
-    var blocks = [], cook = cookParagraphs(p.cook);
-    if (cook.length) blocks.push(section("Способ приготовления:", cook));
-    if (p.comp) blocks.push(section("Состав:", [p.comp]));
+    var blocks = [], cook = cookParagraphs(PK(p, "cook"));
+    if (cook.length) blocks.push(section(T("cook"), cook));
+    if (PK(p, "comp")) blocks.push(section(T("comp"), [PK(p, "comp")]));
     var store = [];
-    if (p.shelf) store.push("До " + p.shelf + ".");
-    if (p.stor) store.push(p.stor); else if (p.temp) store.push("Хранить при температуре " + p.temp + ".");
-    if (store.length) blocks.push(section("Срок годности и условия хранения:", [store.join(" ")]));
+    if (PK(p, "shelf")) store.push(T("shelf", PK(p, "shelf")));
+    if (PK(p, "stor")) store.push(PK(p, "stor")); else if (PK(p, "temp")) store.push(T("temp", PK(p, "temp")));
+    if (store.length) blocks.push(section(T("store"), [store.join(" ")]));
     if (blocks.length) nodes.push(h("div", { class: "text" }, blocks));
 
-    var nut = [["protein", "Белки, г"], ["fat", "Жиры, г"], ["carbs", "Углеводы, г"], ["kcal", "ккал"]];
+    var nut = [["protein", T("protein")], ["fat", T("fat")], ["carbs", T("carbs")], ["kcal", T("kcal")]];
     if (nut.some(function (n) { return p[n[0]]; })) {
-      nodes.push(h("h2", { text: "Пищевая ценность на 100 г" }));
+      nodes.push(h("h2", { text: T("nutr") }));
       nodes.push(h("div", { class: "nutr" }, nut.map(function (n) { return h("div", { class: n[0] === "kcal" ? "kcal" : "" }, [h("b", { text: p[n[0]] || "—" }), h("span", { text: n[1] })]); })));
     }
 
-    var chips = parts(p.chips);
+    var ruChips = parts(p.chips), kyChips = window.Lang.current() === "ky" ? parts(p.chips_ky) : [];
+    var chips = kyChips.length ? kyChips : ruChips;
     if (chips.length) {
-      nodes.push(h("h2", { text: "Состав" }));
-      nodes.push(h("div", { class: "chips" }, chips.map(function (c) {
+      nodes.push(h("h2", { text: T("chips") }));
+      nodes.push(h("div", { class: "chips" }, chips.map(function (c, i) {
         var chip = h("span", { class: "chip" });
-        var ic = h("span"); ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + iconFor(c) + "</svg>";
+        var ic = h("span"); ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + iconFor(kyChips.length ? ruChips[i] : c, c) + "</svg>";
         chip.appendChild(ic.firstChild); chip.appendChild(document.createTextNode(c));
         return chip;
       })));
     }
-    var al = parts(p.allerg);
+    var al = parts(PK(p, "allerg"));
     if (al.length) {
-      nodes.push(h("h2", { text: "Аллергены" }));
+      nodes.push(h("h2", { text: T("allerg") }));
       nodes.push(h("div", { class: "chips" }, al.map(function (a) { return h("span", { class: "chip alert", text: a }); })));
     }
     nodes.push(foot());
     nodes.forEach(function (n) { if (n) app.appendChild(n); });
-    document.title = p.name + " · " + (CFG.STORE_NAME || "");
+    document.title = name + " · " + (CFG.STORE_NAME || "");
     window.scrollTo(0, 0);
   }
 
   function notFound() {
     app.textContent = "";
     app.appendChild(bar(true));
-    app.appendChild(h("p", { class: "note" }, ["Такого товара нет. ", h("a", { href: "#all", text: "Открыть каталог" })]));
+    app.appendChild(h("p", { class: "note" }, [T("notFound"), h("a", { href: "#all", text: T("openCatalog") })]));
     app.appendChild(foot());
   }
 
