@@ -55,6 +55,8 @@
     $("status").textContent = errs.length ? "Есть ошибки: часть товаров не попадёт на сайт."
       : warns.length ? "Всё работает, но есть замечания." : "Всё в порядке.";
     if (res.hidden) $("status").textContent += " Скрыто товаров: " + res.hidden + ".";
+    var ky = res.products.filter(function (p) { return p.name_ky; }).length;
+    $("status").textContent += " Кыргызский перевод: " + ky + " из " + res.products.length + " (где перевода нет, показывается русский).";
     var box = $("issues"); box.textContent = "";
     res.issues.forEach(function (i) {
       var row = document.createElement("div"); row.className = "issue";

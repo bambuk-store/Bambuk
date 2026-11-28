@@ -53,6 +53,8 @@
     return e;
   }
   var T = window.Lang.t, PK = window.Lang.pick;
+  function cap(x) { x = (x || "").trim(); return x ? x.charAt(0).toUpperCase() + x.slice(1) : x; }
+  function nameOf(p) { return cap(PK(p, "name")); }
   if (app.firstChild) app.firstChild.textContent = T("loading");
   function safeSrc(u) { return window.Store.photoUrl(u); }
   /* делит «Глютен (пшеница, рожь), яйца» на части по запятым вне скобок */
@@ -134,7 +136,7 @@
           th.onerror = function () { th.onerror = null; th.src = "logo.jpg"; };
           list.appendChild(h("a", { class: "item", href: "#" + encodeURIComponent(p.id) }, [
             th,
-            h("div", null, [h("b", { text: PK(p, "name") }), h("span", { text: [PK(p, "sub"), PK(p, "weight")].filter(Boolean).join(" · ") })]),
+            h("div", null, [h("b", { text: nameOf(p) }), h("span", { text: [PK(p, "sub"), PK(p, "weight")].filter(Boolean).join(" · ") })]),
             h("i", { text: "›", "aria-hidden": "true" })
           ]));
         });
@@ -142,21 +144,6 @@
       };
       search.addEventListener("input", function () { QUERY = search.value; draw(); });
       if (LIST.length > 6) nodes.push(search);
-      var cats = [], catName = {};
-      LIST.forEach(function (p) { if (p.cat && cats.indexOf(p.cat) === -1) { cats.push(p.cat); catName[p.cat] = PK(p, "cat"); } });
-      if (cats.length > 1) {
-        var catBar = h("div", { class: "cats" });
-        [""].concat(cats).forEach(function (c) {
-          var b = h("button", { type: "button", class: "cat", "aria-pressed": String(CAT === c), text: c ? catName[c] : T("all") });
-          b.addEventListener("click", function () {
-            CAT = c;
-            Array.prototype.forEach.call(catBar.children, function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-            draw();
-          });
-          catBar.appendChild(b);
-        });
-        nodes.push(catBar);
-      }
       nodes.push(list); draw();
     }
     nodes.push(foot());
@@ -178,7 +165,7 @@
 
   function product(p) {
     app.textContent = "";
-    var name = PK(p, "name"), nodes = [bar(true), h("h1", { text: name })];
+    var name = nameOf(p), nodes = [bar(true), h("h1", { text: name })];
     if (PK(p, "weight")) nodes.push(h("p", { class: "pack", text: PK(p, "weight") }));
     var photo = safeSrc(p.photo);
     if (photo) {
