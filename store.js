@@ -11,6 +11,16 @@
 
   function norm(h) { return (h || "").split(",")[0].trim().toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " "); }
 
+  /* Колонки с кыргызским текстом называются как обычные, плюс «(КЫР)»: например «Название (КЫР)». Если перевода нет, на сайте показывается русский текст. */
+  var KY_FIELDS = { name: 1, cat: 1, sub: 1, weight: 1, shelf: 1, desc: 1, comp: 1, chips: 1, allerg: 1, stor: 1, cook: 1 };
+  function keyFor(h) {
+    var n = norm(h);
+    if (MAP[n]) return MAP[n];
+    var m = /^(.+?)\s*[(\[]\s*(кыр[а-яa-z]*|кг|kgz|kg|ky|kyr[a-z]*)\s*[)\]]$/.exec(n);
+    if (m && MAP[m[1]] && KY_FIELDS[MAP[m[1]]]) return MAP[m[1]] + "_ky";
+    return null;
+  }
+
   function parseCSV(text) {
     text = text.replace(/^﻿/, "");
     var first = text.split(/\r?\n/)[0] || "";
@@ -31,7 +41,7 @@
 
   /* Колонки ищутся по названию. Если название непонятное (опечатка), берётся колонка на том же месте, что в шаблоне. */
   function headerKeys(head) {
-    var keys = head.map(function (h) { return MAP[norm(h)] || null; }), used = {}, guessed = [];
+    var keys = head.map(keyFor), used = {}, guessed = [];
     keys.forEach(function (k) { if (k) used[k] = 1; });
     head.forEach(function (h, i) {
       if (!keys[i] && norm(h) && ORDER[i] && !used[ORDER[i]]) { keys[i] = ORDER[i]; used[ORDER[i]] = 1; guessed.push(h); }
