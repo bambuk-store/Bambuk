@@ -89,7 +89,7 @@
   }
   function langButton() {
     var g = h("div", { class: "lang", role: "group", "aria-label": T("lang") });
-    [["ru", "РУ"], ["ky", "KGZ"]].forEach(function (l) {
+    [["ru", "RU"], ["ky", "KGZ"]].forEach(function (l) {
       var b = h("button", { type: "button", "aria-pressed": String(window.Lang.current() === l[0]), text: l[1] });
       b.addEventListener("click", function () {
         if (window.Lang.current() === l[0]) return;
